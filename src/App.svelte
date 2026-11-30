@@ -1,17 +1,16 @@
 <script lang="ts">
-  import ChordModal from './components/ChordModal.svelte';
+  import ChordPanel from './components/ChordPanel.svelte';
   import Library from './components/Library.svelte';
   import Sequencer from './components/Sequencer.svelte';
   import { playback, toggle } from './lib/audio/engine.svelte';
   import { STYLE_DEFS } from './lib/audio/styles';
   import { MAX_MEASURES } from './lib/song/io';
-  import { addMeasures, app, chordsInLastMeasures, removeMeasures, setMeter, touch, transpose } from './lib/song/state.svelte';
+  import { addMeasures, app, chordsInLastMeasures, closeEditor, editor, removeMeasures, setMeter, touch, transpose } from './lib/song/state.svelte';
   import { SNAPS, type Snap } from './lib/song/time';
-  import { METERS, STYLES, type ChordEvent, type Meter, type StyleId } from './lib/song/types';
+  import { METERS, STYLES, type Meter, type StyleId } from './lib/song/types';
   import { MODE_IDS, MODES, prefersFlats } from './lib/theory/keys';
   import { pcName } from './lib/theory/notes';
 
-  let modal = $state<{ start: number; existing: ChordEvent | null } | null>(null);
   let libraryOpen = $state(false);
 
   const SNAP_LABELS: Record<Snap, string> = { bar: 'Bar', beat: 'Beat', eighth: '1/8' };
@@ -37,7 +36,7 @@
 </script>
 
 <header class="top">
-  <button onclick={() => (libraryOpen = true)} aria-label="Songs">☰</button>
+  <button onclick={() => { closeEditor(); libraryOpen = true; }} aria-label="Songs">☰</button>
   <input class="title" aria-label="Song title" bind:value={app.song.title} oninput={touch} maxlength="80" />
   <button class:on={app.loop} aria-pressed={app.loop} onclick={() => (app.loop = !app.loop)} aria-label="Loop">⟳</button>
   <button class="primary play" onclick={toggle} aria-label={playback.playing ? 'Stop' : 'Play'}>{playback.playing ? '■' : '▶'}</button>
@@ -97,10 +96,10 @@
   <p class="warn" role="alert">This browser is not saving songs (storage is full or blocked). Download the song to keep it.</p>
 {/if}
 
-<main>
-  <Sequencer onpick={(start, existing) => (modal = { start, existing })} />
+<main class:editing={editor.open}>
+  <Sequencer />
   {#if !app.song.chords.length}
-    <p class="hint">Tap anywhere on the grid to add a chord.</p>
+    <p class="hint">Tap anywhere on the grid to add a chord. Hold a chord to drag it.</p>
   {/if}
   <div class="rows">
     <button disabled={app.song.measures <= 4} onclick={removeRow}>− 4 bars</button>
@@ -109,8 +108,8 @@
   </div>
 </main>
 
-{#if modal}
-  <ChordModal start={modal.start} existing={modal.existing} onclose={() => (modal = null)} />
+{#if editor.open}
+  {#key editor.session}<ChordPanel />{/key}
 {/if}
 {#if libraryOpen}
   <Library onclose={() => (libraryOpen = false)} />
@@ -188,6 +187,10 @@
   }
   select {
     padding: 0 6px;
+  }
+  main.editing {
+    /* Room to scroll any row up to the top, clear of the chord panel. */
+    padding-bottom: 100dvh;
   }
   .rows {
     display: flex;

@@ -13,7 +13,7 @@ export function newId(): string {
 export function blankSong(): Song {
   return {
     format: 'chordsong',
-    version: 1,
+    version: 2,
     id: newId(),
     title: 'Untitled',
     tempo: 124,
@@ -43,7 +43,7 @@ export function normalizeSong(data: unknown): Song {
   if (!data || typeof data !== 'object') throw new Error('Not a song file.');
   const d = data as Record<string, unknown>;
   if (d.format !== 'chordsong') throw new Error('Not a Chordsong file (missing "format": "chordsong").');
-  if (d.version !== 1) throw new Error(`Unsupported song version: ${String(d.version)}.`);
+  if (d.version !== 1 && d.version !== 2) throw new Error(`Unsupported song version: ${String(d.version)}.`);
   if (!Array.isArray(d.chords)) throw new Error('Song file has no chord list.');
 
   const base = blankSong();
@@ -58,20 +58,31 @@ export function normalizeSong(data: unknown): Song {
     if (typeof c.start !== 'number' || typeof c.root !== 'number' || !isQuality(c.quality)) continue;
     const start = Math.round(c.start);
     if (start < 0 || start >= end) continue;
-    chords.push({
+    const chord: ChordEvent = {
       start,
       root: mod12(Math.round(c.root)),
       quality: c.quality,
       inversion: clampInversion(c.quality, int(c.inversion, 0, 9, 0)),
-      intensity: int(c.intensity, 0, MAX_INTENSITY, 0),
       key: parseKey(c.key),
       rest: c.rest === true,
-    });
+    };
+    if (typeof c.intensity === 'number' && Number.isFinite(c.intensity)) chord.intensity = int(c.intensity, 0, MAX_INTENSITY, 0);
+    chords.push(chord);
+  }
+  const sorted = sortChords(chords);
+  if (d.version === 1) {
+    // Version 1 stored an intensity on every chord; keep only the ones that change it.
+    let level = 0;
+    for (const c of sorted) {
+      const own = c.intensity ?? 0;
+      if (own === level) delete c.intensity;
+      level = own;
+    }
   }
 
   return {
     format: 'chordsong',
-    version: 1,
+    version: 2,
     id: typeof d.id === 'string' && d.id ? d.id : base.id,
     title: typeof d.title === 'string' && d.title.trim() ? d.title.trim().slice(0, 80) : base.title,
     tempo: int(d.tempo, 40, 240, base.tempo),
@@ -79,7 +90,7 @@ export function normalizeSong(data: unknown): Song {
     key: parseKey(d.key) ?? base.key,
     style: STYLES.includes(d.style as StyleId) ? (d.style as StyleId) : base.style,
     measures,
-    chords: sortChords(chords),
+    chords: sorted,
   };
 }
 

@@ -23,7 +23,11 @@ export interface ChordEvent {
   root: number;
   quality: string;
   inversion: number;
-  intensity: number;
+  /**
+   * Optional accompaniment-intensity command. Like a tracker effect it stays in
+   * force until the next chord that carries one; a song starts at 0.
+   */
+  intensity?: number;
   /** A key change that applies from this chord onward, or null. */
   key: KeySig | null;
   /** Silence the harmony; drums still follow the intensity. */
@@ -32,7 +36,7 @@ export interface ChordEvent {
 
 export interface Song {
   format: 'chordsong';
-  version: 1;
+  version: 2;
   id: string;
   title: string;
   /** Beats per minute; the beat is a quarter note, or a dotted quarter in 6/8. */

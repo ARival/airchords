@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { blankSong, normalizeSong, parseSong, serializeSong } from '../src/lib/song/io';
-import { chordEnd, chordIndexAt, convertMeter, intensityRun, keyAt, snapEighths } from '../src/lib/song/time';
+import { chordEnd, chordIndexAt, convertMeter, intensityAt, intensityRun, keyAt, placeChord, snapEighths } from '../src/lib/song/time';
 import type { ChordEvent, Song } from '../src/lib/song/types';
 
 const chord = (start: number, over: Partial<ChordEvent> = {}): ChordEvent => ({
@@ -22,7 +22,7 @@ describe('import / export', () => {
   it('rejects files that are not songs', () => {
     expect(() => parseSong('nope')).toThrow(/valid JSON/);
     expect(() => parseSong('[]')).toThrow(/Chordsong/);
-    expect(() => parseSong('{"format":"chordsong","version":2,"chords":[]}')).toThrow(/version/);
+    expect(() => parseSong('{"format":"chordsong","version":3,"chords":[]}')).toThrow(/version/);
     expect(() => parseSong('{"format":"chordsong","version":1}')).toThrow(/chord list/);
   });
 
@@ -43,6 +43,43 @@ describe('import / export', () => {
     expect(s.chords).toEqual([chord(4, { quality: 'min' })]);
     const clamped = normalizeSong({ format: 'chordsong', version: 1, chords: [chord(0, { intensity: 42, inversion: 9, root: 14 })] });
     expect(clamped.chords[0]).toMatchObject({ intensity: 6, inversion: 2, root: 2 });
+  });
+});
+
+describe('intensity commands', () => {
+  const bare = (start: number): ChordEvent => ({ start, root: 0, quality: 'maj', inversion: 0, key: null, rest: false });
+
+  it('carries the last command forward, starting from 0', () => {
+    const chords = [bare(0), { ...bare(4), intensity: 5 }, bare(8), bare(12), { ...bare(16), intensity: 0 }, bare(20)];
+    expect(chords.map((_, i) => intensityAt(chords, i))).toEqual([0, 5, 5, 5, 0, 0]);
+    expect(intensityAt(chords, -1)).toBe(0);
+    expect(intensityRun(song(chords, { measures: 4 }), 2)).toEqual([4, 16]);
+  });
+
+  it('saves no intensity on a chord that has no command', () => {
+    const s = song([bare(0), { ...bare(8), intensity: 4 }, bare(16)]);
+    const saved = JSON.parse(serializeSong(s));
+    expect(saved.version).toBe(2);
+    expect(saved.chords.map((c: ChordEvent) => 'intensity' in c)).toEqual([false, true, false]);
+    expect(parseSong(serializeSong(s))).toEqual(s);
+  });
+
+  it('keeps only the changes when reading a version 1 song', () => {
+    const v1 = { ...song([chord(0, { intensity: 0 }), chord(8), chord(16), chord(24, { intensity: 5 }), chord(32, { intensity: 5 })]), version: 1 };
+    const s = normalizeSong(v1);
+    expect(s.version).toBe(2);
+    expect(s.chords.map((c) => c.intensity)).toEqual([undefined, 3, undefined, 5, undefined]);
+    expect(s.chords.map((_, i) => intensityAt(s.chords, i))).toEqual([0, 3, 3, 5, 5]);
+    // A version 2 song keeps a repeated command: it was put there deliberately.
+    expect(normalizeSong({ ...v1, version: 2 }).chords.map((c) => c.intensity)).toEqual([0, 3, 3, 5, 5]);
+  });
+
+  it('places and moves chords, inheriting the intensity of the new spot', () => {
+    const chords = [{ ...bare(0), intensity: 2 }, bare(8), { ...bare(16), intensity: 6 }];
+    const moved = placeChord(chords, { ...chords[1], start: 24 }, 8);
+    expect(moved.map((c) => c.start)).toEqual([0, 16, 24]);
+    expect(intensityAt(moved, 2)).toBe(6);
+    expect(placeChord(chords, { ...bare(16), root: 7 }).map((c) => c.root)).toEqual([0, 0, 7]);
   });
 });
 

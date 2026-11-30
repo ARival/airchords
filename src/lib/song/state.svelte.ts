@@ -1,6 +1,6 @@
 import { blankSong, MAX_MEASURES, newId, parseSong } from './io';
 import { lastSongId, listSongs, loadSong, removeSong, saveSong, type LibraryEntry } from './storage';
-import { convertMeter, EPM, sortChords, totalEighths, type Snap } from './time';
+import { convertMeter, EPM, placeChord, totalEighths, type Snap } from './time';
 import type { ChordEvent, Meter, Song } from './types';
 import { mod12 } from '../theory/notes';
 
@@ -24,6 +24,32 @@ export const app = $state({
   saveFailed: false,
 });
 
+/**
+ * The chord panel's session. While it is open the sequencer previews `preview`
+ * in place of the chord at `original`; nothing reaches the song until Save.
+ */
+export const editor = $state({
+  open: false,
+  /** Bumped on every open so the panel starts from fresh state. */
+  session: 0,
+  /** Proposed start, in eighths. */
+  pos: 0,
+  /** Start of the chord being edited, or null when adding. */
+  original: null as number | null,
+  preview: null as ChordEvent | null,
+  /** False until a chord (or a rest) has been chosen for the preview. */
+  picked: false,
+});
+
+export function openEditor(pos: number, original: number | null): void {
+  Object.assign(editor, { open: true, session: editor.session + 1, pos, original, preview: null, picked: false });
+}
+
+export function closeEditor(): void {
+  editor.open = false;
+  editor.preview = null;
+}
+
 let timer: ReturnType<typeof setTimeout> | undefined;
 
 export function saveNow(): void {
@@ -44,8 +70,7 @@ if (typeof window !== 'undefined') {
 }
 
 export function upsertChord(chord: ChordEvent, originalStart?: number): void {
-  const rest = app.song.chords.filter((c) => c.start !== originalStart && c.start !== chord.start);
-  app.song.chords = sortChords([...rest, chord]);
+  app.song.chords = placeChord(app.song.chords, chord, originalStart);
   touch();
 }
 
@@ -54,7 +79,17 @@ export function removeChord(start: number): void {
   touch();
 }
 
+/** Move a chord to a free position. Returns false (and does nothing) when another chord starts there. */
+export function moveChord(from: number, to: number): boolean {
+  const chord = app.song.chords.find((c) => c.start === from);
+  if (!chord || from === to || to < 0 || to >= totalEighths(app.song)) return false;
+  if (app.song.chords.some((c) => c.start === to)) return false;
+  upsertChord({ ...($state.snapshot(chord) as ChordEvent), start: to }, from);
+  return true;
+}
+
 export function setMeter(meter: Meter): void {
+  closeEditor();
   app.song.chords = convertMeter($state.snapshot(app.song.chords) as ChordEvent[], app.song.meter, meter);
   app.song.meter = meter;
   touch();
@@ -73,6 +108,7 @@ export function chordsInLastMeasures(n = 4): number {
 
 export function removeMeasures(n = 4): void {
   if (app.song.measures <= n) return;
+  closeEditor();
   app.song.measures -= n;
   const end = totalEighths(app.song);
   app.song.chords = app.song.chords.filter((c) => c.start < end);
@@ -92,6 +128,7 @@ export function transpose(semitones: number): void {
 
 function show(song: Song): void {
   if (timer) saveNow();
+  closeEditor();
   app.song = song;
   app.playFrom = 0;
   saveNow();

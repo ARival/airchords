@@ -90,6 +90,12 @@ describe('accompanist', () => {
     expect(r.stepsOf('padOff')).toEqual([16]);
   });
 
+  it('keeps the last intensity command on chords that carry none', () => {
+    const plain = (start: number): ChordEvent => ({ start, root: 9, quality: 'min', inversion: 0, key: null, rest: false });
+    const r = run(song([plain(0), chord(8, 5), plain(16), chord(24, 0)], { measures: 4 }));
+    expect(r.stepsOf('kick')).toEqual([16, 20, 24, 28, 32, 36, 40, 44]);
+  });
+
   it('keeps drums but drops harmony on a rest', () => {
     const r = run(song([chord(0, 5, { rest: true })]));
     expect(r.count('kick')).toBe(4);

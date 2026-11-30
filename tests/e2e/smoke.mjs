@@ -39,60 +39,133 @@ try {
 
   const slot = (label) => page.getByRole('button', { name: label, exact: true });
   const sheet = page.getByRole('dialog');
-  const chips = () => sheet.locator('.chip b').allTextContents();
-  async function addChord(label, chord, intensity, extra) {
+  // The chord panel; a panel that is sliding away is inert and no longer counts.
+  const panel = page.locator('.panel:not([inert])');
+  const chips = () => panel.locator('.chip b').allTextContents();
+  const pickChip = (chord) => panel.locator('.chip', { hasText: new RegExp(`${chord}$`) }).first().tap();
+  const setIntensity = async (level) => {
+    await panel.getByRole('button', { name: 'Set intensity' }).tap();
+    await panel.locator('#intensity').selectOption(String(level));
+  };
+  /** Adds a chord; without an intensity it carries no intensity command. */
+  async function addChord(label, chord, intensity) {
     await slot(label).tap();
-    await sheet.locator('.chip', { hasText: new RegExp(`${chord}$`) }).first().tap();
-    await sheet.locator('#intensity').selectOption(String(intensity));
-    if (extra) await extra();
-    await sheet.getByRole('button', { name: 'Save' }).tap();
+    await pickChip(chord);
+    if (intensity !== undefined) await setIntensity(intensity);
+    await panel.getByRole('button', { name: 'Save' }).tap();
   }
+  const center = async (label) => {
+    const b = await slot(label).boundingBox();
+    return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+  };
+  /** Hold a chord until it lifts, drag it, release. */
+  async function holdAndDrag(from, to) {
+    const a = await center(from);
+    const b = await center(to);
+    await page.mouse.move(a.x, a.y);
+    await page.mouse.down();
+    await page.waitForTimeout(550);
+    const lifted = await page.locator('.block.lifted').count();
+    await page.mouse.move((a.x + b.x) / 2, (a.y + b.y) / 2, { steps: 4 });
+    await page.mouse.move(b.x, b.y, { steps: 4 });
+    await page.mouse.up();
+    return lifted > 0;
+  }
+  const blockOf = (name) => page.locator('.block:not(.tail)', { has: page.locator('.name', { hasText: new RegExp(`^${name}$`) }) });
 
   console.log('layout');
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   check(overflow <= 0, 'no horizontal scroll at 390px');
   check((await page.locator('.lane').first().locator('.measure').count()) === 4, 'four measures per row');
 
+  console.log('chord panel');
+  await slot('Bar 2, beat 1').tap();
+  await panel.waitFor();
+  await page.waitForTimeout(700);
+  const lane = await page.locator('.lane').first().boundingBox();
+  const top = await panel.boundingBox();
+  const header = await page.locator('header.top').boundingBox();
+  check(lane.y >= header.y + header.height - 1 && lane.y + lane.height <= top.y, 'the row being edited stays visible above the panel');
+  check((await page.locator('.block.proposed .name').textContent()) === '?', 'the proposed position is highlighted on the grid');
+  check((await panel.locator('.pos').textContent()) === 'Bar 2, beat 1', 'panel shows the proposed position');
+  await slot('Bar 1, beat 1').tap();
+  check((await panel.locator('.pos').textContent()) === 'Bar 1, beat 1', 'tapping the grid while the panel is open moves the proposal');
+  check((await page.locator('.block.proposed').first().getAttribute('style')).replaceAll(' ', '').includes('left:0%'), 'highlight follows the proposal');
+  check(/Carries on at 0/.test(await panel.locator('.intensity').textContent()), 'intensity is off by default and starts at 0');
+  await pickChip('Am');
+  check((await page.locator('.block.proposed .name').textContent()) === 'Am', 'the picked chord is previewed in place');
+  check((await page.locator('.block:not(.proposed)').count()) === 0, 'the song itself is untouched until Save');
+  await shot('2-chord-panel');
+  await setIntensity(1);
+  await panel.getByRole('button', { name: 'Save' }).tap();
+  await panel.waitFor({ state: 'detached' });
+  check((await page.locator('.block.proposed').count()) === 0, 'highlight clears when the panel closes');
+
   console.log('chords');
-  await addChord('Bar 1, beat 1', 'Am', 1);
   check((await page.locator('.block .name').first().textContent()) === 'Am', 'chord added from the key list');
 
   await page.getByRole('button', { name: '1/8', exact: true }).tap();
   check((await page.locator('.lane').first().locator('.slot').count()) === 32, '1/8 snap gives 8 slots per bar');
   await slot('Bar 2, beat 1').tap();
   const before = (await chips()).length;
-  await sheet.locator('.pkey', { hasText: /^F$/ }).first().tap();
-  await sheet.locator('.pkey', { hasText: /^A$/ }).first().tap();
+  await panel.locator('.pkey', { hasText: /^F$/ }).first().tap();
+  await panel.locator('.pkey', { hasText: /^A$/ }).first().tap();
   const filtered = await chips();
   check(filtered.length > 0 && filtered.length < before, `note filter narrows the list (${before} → ${filtered.length}: ${filtered.join(' ')})`);
   check(filtered.every((n) => /^(F|Dm|A♯|B♭|Bm7♭5|D7|F7|Fm|D$|A7|Faug|F♯)/.test(n)), 'every remaining chord contains F and A');
-  await sheet.locator('.chip', { hasText: /F$/ }).first().tap();
-  await sheet.getByRole('button', { name: '1st', exact: true }).tap();
-  check((await sheet.locator('.big').textContent()) === 'F/A', 'first inversion shown as slash chord');
-  await sheet.locator('#intensity').selectOption('3');
-  await shot('2-chord-popup');
-  await sheet.getByRole('button', { name: 'Save' }).tap();
+  await pickChip('F');
+  await panel.getByRole('button', { name: '1st', exact: true }).tap();
+  check((await panel.locator('.big').textContent()) === 'F/A', 'first inversion shown as slash chord');
+  check(/Carries on at 1/.test(await panel.locator('.intensity').textContent()), 'a new chord inherits the intensity before it');
+  await setIntensity(3);
+  await panel.getByRole('button', { name: 'Save' }).tap();
 
   await addChord('Bar 2, beat 3.5', 'C', 3);
   await addChord('Bar 3, beat 1', 'G', 4);
-  await addChord('Bar 4, beat 1', 'Em', 4);
+  await addChord('Bar 4, beat 1', 'Em');
   await page.getByRole('button', { name: '+ 4 bars' }).tap();
   await page.getByRole('button', { name: '− 4 bars' }).tap();
   await page.getByRole('button', { name: '+ 4 bars' }).tap();
   await addChord('Bar 5, beat 1', 'Am', 6);
   await addChord('Bar 7, beat 1', 'F', 5);
   await slot('Bar 8, beat 3').tap();
-  await sheet.getByRole('button', { name: 'All chords' }).tap();
-  await sheet.locator('.pkey', { hasText: /^E$/ }).last().tap();
-  await sheet.locator('.chip', { hasText: /E7$/ }).tap();
-  await sheet.getByRole('button', { name: 'Save' }).tap();
+  await panel.getByRole('button', { name: 'All chords' }).tap();
+  await panel.locator('.pkey', { hasText: /^E$/ }).last().tap();
+  await panel.locator('.chip', { hasText: /E7$/ }).tap();
+  await panel.getByRole('button', { name: 'Save' }).tap();
   const names = await page.locator('.block .name').allTextContents();
   check(names.join(' ') === 'Am F/A C G Em Am F E7', `sequence is ${names.join(' ')}`);
 
   await slot('Bar 2, beat 3.5').tap();
-  check((await sheet.locator('.big').textContent()) === 'C', 'tapping a chord opens it for editing');
-  await sheet.getByRole('button', { name: 'Delete' }).tap();
+  check((await panel.locator('.big').textContent()) === 'C', 'tapping a chord opens it for editing');
+  await panel.getByRole('button', { name: 'Delete' }).tap();
   check((await page.locator('.block .name').count()) === 7, 'chord deleted');
+  await panel.waitFor({ state: 'detached' });
+
+  console.log('intensity commands');
+  const metas = await page.locator('.block:not(.tail) .meta').allTextContents();
+  check(metas.join('|') === '1|3|4||6|5|', `only chords with a command show one (${metas.join('|')})`);
+  check(/\bi4\b/.test(await blockOf('Em').getAttribute('class')), 'a chord without a command plays at the last one');
+
+  console.log('hold and drag');
+  check(await holdAndDrag('Bar 4, beat 1', 'Bar 4, beat 3'), 'holding a chord lifts it');
+  check((await blockOf('Em').getAttribute('style')).replaceAll(' ', '').includes('left:87.5%'), 'dragging moves the chord along the snap grid');
+  check((await panel.count()) === 0, 'dropping a chord does not open the panel');
+  await holdAndDrag('Bar 4, beat 3', 'Bar 6, beat 1');
+  const afterMove = await page.locator('.block .name').allTextContents();
+  check(afterMove.join(' ') === 'Am F/A G Am Em F E7', `a chord can be dragged to another row (${afterMove.join(' ')})`);
+  check(/\bi6\b/.test(await blockOf('Em').getAttribute('class')), 'a moved chord picks up the intensity at its new place');
+  await holdAndDrag('Bar 6, beat 1', 'Bar 7, beat 1');
+  const afterBlocked = await page.locator('.block .name').allTextContents();
+  check(afterBlocked.join(' ') === 'Am F/A G Am Em F E7', 'a chord cannot be dropped on top of another');
+  const parked = await blockOf('Em').getAttribute('style');
+  const quick = await center('Bar 5, beat 3');
+  await page.mouse.move(quick.x, quick.y);
+  await page.mouse.down();
+  await page.mouse.move(quick.x + 60, quick.y, { steps: 3 });
+  await page.mouse.up();
+  check((await blockOf('Em').getAttribute('style')) === parked && (await blockOf('Am').count()) === 2, 'a swipe without holding moves nothing');
+  if (await panel.count()) await panel.getByRole('button', { name: 'Cancel' }).tap();
   await page.locator('input.title').fill('Smoke test');
   await shot('1-sequencer');
 
@@ -133,6 +206,8 @@ try {
   await download.saveAs(file);
   const json = JSON.parse(readFileSync(file, 'utf8'));
   check(json.format === 'chordsong' && json.chords.length === 7 && json.title === 'Smoke test', `downloaded ${download.suggestedFilename()}`);
+  const tags = json.chords.map((c) => c.intensity ?? '-').join(' ');
+  check(json.version === 2 && tags === '1 3 4 6 - 5 -', `the file stores intensity only where it was set (${tags})`);
 
   json.title = 'Uploaded copy';
   writeFileSync(file, JSON.stringify(json));

@@ -37,14 +37,29 @@ export function keyAt(song: Song, eighth: number): KeySig {
   return key;
 }
 
-/** Start and end (in eighths) of the run of consecutive chords sharing chord idx's intensity. */
+/** The intensity in force at chord idx: the last intensity command at or before it, else 0. */
+export function intensityAt(chords: ChordEvent[], idx: number): number {
+  for (let i = Math.min(idx, chords.length - 1); i >= 0; i--) {
+    const level = chords[i].intensity;
+    if (level !== undefined) return level;
+  }
+  return 0;
+}
+
+/** Start and end (in eighths) of the run of consecutive chords playing at chord idx's intensity. */
 export function intensityRun(song: Song, idx: number): [number, number] {
-  const level = song.chords[idx].intensity;
+  let level = 0;
+  const levels = song.chords.map((c) => (level = c.intensity ?? level));
   let a = idx;
   let b = idx;
-  while (a > 0 && song.chords[a - 1].intensity === level) a--;
-  while (b + 1 < song.chords.length && song.chords[b + 1].intensity === level) b++;
+  while (a > 0 && levels[a - 1] === levels[idx]) a--;
+  while (b + 1 < levels.length && levels[b + 1] === levels[idx]) b++;
   return [song.chords[a].start, chordEnd(song, b)];
+}
+
+/** The chord list with `chord` placed in it, replacing the chord at `originalStart` (a move) and any chord already at its start. */
+export function placeChord(chords: ChordEvent[], chord: ChordEvent, originalStart?: number | null): ChordEvent[] {
+  return sortChords([...chords.filter((c) => c.start !== originalStart && c.start !== chord.start), chord]);
 }
 
 export function sortChords(chords: ChordEvent[]): ChordEvent[] {

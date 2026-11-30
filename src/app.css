@@ -15,6 +15,8 @@
   --i4: #c9952a;
   --i5: #df6a2e;
   --i6: #e0408a;
+  /* Height of the chord panel; the rest of the screen keeps the sequencer in view. */
+  --panel-h: 60dvh;
   color-scheme: dark;
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 }

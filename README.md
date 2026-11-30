@@ -12,8 +12,8 @@ npm run e2e       # phone-sized browser test (run build first)
 
 ## How it works
 
-- **Grid:** 4 bars per row. Tap the grid to add a chord at the current snap (bar, beat or 1/8); tap a chord to edit it. A chord lasts until the next one. Tap a bar number to start playback from there.
-- **Chord popup:** pick from the key (diatonic, borrowed from parallel modes, secondary dominants) or from all chords; tap notes to keep only chords containing them; choose an inversion. Every tap plays the chord.
-- **Intensity (0-6)** is set per chord and holds until the next chord: 0 chord only, 1 intro/outro, 2 breakdown, 3 light groove, 4 buildup, 5 full groove, 6 drop.
+- **Grid:** 4 bars per row. Tap the grid to add a chord at the current snap (bar, beat or 1/8); tap a chord to edit it. Hold a chord to pick it up, drag it along the snap grid (across rows too) and release to place it. A chord lasts until the next one. Tap a bar number to start playback from there.
+- **Chord panel:** slides up from the bottom and scrolls the row being edited to the top, where the proposed chord is highlighted in place. While it is open, tap anywhere on the grid (or drag the highlight) to move the proposal; nothing changes in the song until Save. Pick from the key (diatonic, borrowed from parallel modes, secondary dominants) or from all chords; tap notes to keep only chords containing them; choose an inversion. Every tap plays the chord.
+- **Intensity (0-6)** is an optional command on a chord, like a tracker effect: switch on “Set intensity” to write one, and every later chord carries on at that level until the next command. A song starts at 0. Levels: 0 chord only, 1 intro/outro, 2 breakdown, 3 light groove, 4 buildup, 5 full groove, 6 drop.
 - **Styles:** house, trance, future bass, drum & bass. Patterns live in `src/lib/audio/styles/` as step strings on a 1/16 grid and are easy to edit.
-- **Songs** are saved in the browser's localStorage and can be downloaded or uploaded as JSON (`format: "chordsong"`, `version: 1`; see `src/lib/song/types.ts`). Chord `start` is counted in 1/8 notes from the start of the song.
+- **Songs** are saved in the browser's localStorage and can be downloaded or uploaded as JSON (`format: "chordsong"`, `version: 2`; see `src/lib/song/types.ts`). Version 1 files, which stored an intensity on every chord, still open and are reduced to the changes. Chord `start` is counted in 1/8 notes from the start of the song.
