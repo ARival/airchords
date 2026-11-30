@@ -78,6 +78,25 @@ export function voicing(root: number, qualityId: string, inversion = 0): number[
   return notes;
 }
 
+/**
+ * A wide two-handed voicing for the main chord synth, lowest note first.
+ * Left hand: bass note, fifth, bass note an octave up (the fifth only in root
+ * position, where it is sure to belong to the chord). Right hand: the remaining
+ * chord tones climbing from there, capped by the bass note again on top.
+ * C major gives C2 G2 C3 | E3 G3 C4.
+ */
+export function thickVoicing(root: number, qualityId: string, inversion = 0): number[] {
+  const bass = bassPc(root, qualityId, inversion);
+  const low = 36 + bass;
+  const left = [low, low + 12];
+  const fifth = quality(qualityId).intervals.find((i) => i >= 6 && i <= 8);
+  if (bass === mod12(root) && fifth) left.splice(1, 0, low + fifth);
+  const above = [...new Set(chordPitchClasses(root, qualityId).map((pc) => mod12(pc - bass)))]
+    .filter((offset) => offset > 0)
+    .sort((a, b) => a - b);
+  return [...left, ...above.map((offset) => low + 12 + offset), low + 24];
+}
+
 /** Pitch class of the lowest note, i.e. the bass of a slash chord. */
 export function bassPc(root: number, qualityId: string, inversion = 0): number {
   return mod12(voicing(root, qualityId, inversion)[0]);

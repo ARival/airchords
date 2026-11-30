@@ -21,13 +21,17 @@ export function createInstruments(): Instruments {
   // Everything harmonic passes through `duck`, which the kick pushes down (sidechain).
   const duck = new Tone.Gain(1).fan(out, reverbSend);
 
-  const padFilter = new Tone.Filter(2000, 'lowpass', -24);
-  const chorus = new Tone.Chorus(1.5, 3.5, 0.5).start();
-  const pad = new Tone.PolySynth(Tone.Synth, {
-    oscillator: { type: 'fatsawtooth', count: 3, spread: 28 },
-    envelope: { attack: 0.12, decay: 0.3, sustain: 0.85, release: 0.6 },
-    volume: -17,
-  } as never).chain(padFilter, chorus, duck);
+  // Main chord synth, after the Moog polysynths: two barely detuned saws per voice into a
+  // resonant 24 dB low-pass with its own envelope, and no chorus. `padFilter` sits after
+  // the voices so the intensity level can still open and close the whole sound.
+  const padFilter = new Tone.Filter({ frequency: 2000, type: 'lowpass', rolloff: -24, Q: 1.2 });
+  const pad = new Tone.PolySynth(Tone.MonoSynth, {
+    oscillator: { type: 'fatsawtooth', count: 2, spread: 7 },
+    envelope: { attack: 0.03, decay: 0.4, sustain: 0.85, release: 0.45 },
+    filter: { type: 'lowpass', rolloff: -24, Q: 2.5 },
+    filterEnvelope: { attack: 0.02, decay: 0.6, sustain: 0.45, release: 0.5, baseFrequency: 260, octaves: 3.6 },
+    volume: -21,
+  } as never).chain(padFilter, duck);
 
   const stab = new Tone.PolySynth(Tone.Synth, {
     oscillator: { type: 'fatsawtooth', count: 5, spread: 45 },
@@ -82,11 +86,13 @@ export function createInstruments(): Instruments {
   const riserGain = new Tone.Gain(0).fan(out, reverbSend);
   new Tone.Noise('white').chain(riserFilter, riserGain).start();
 
-  const preview = new Tone.PolySynth(Tone.Synth, {
-    oscillator: { type: 'fatsawtooth', count: 3, spread: 20 },
-    envelope: { attack: 0.01, decay: 0.4, sustain: 0.5, release: 0.5 },
-    volume: -15,
-  } as never).chain(new Tone.Filter(2800, 'lowpass'), out);
+  const preview = new Tone.PolySynth(Tone.MonoSynth, {
+    oscillator: { type: 'fatsawtooth', count: 2, spread: 7 },
+    envelope: { attack: 0.01, decay: 0.4, sustain: 0.6, release: 0.5 },
+    filter: { type: 'lowpass', rolloff: -24, Q: 2.5 },
+    filterEnvelope: { attack: 0.01, decay: 0.5, sustain: 0.4, release: 0.5, baseFrequency: 300, octaves: 3.4 },
+    volume: -19,
+  } as never).connect(out);
   preview.connect(reverbSend);
 
   let padNotes: number[] = [];

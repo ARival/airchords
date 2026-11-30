@@ -1,6 +1,6 @@
 import { chordEnd, chordIndexAt, intensityRun } from '../song/time';
 import type { Song } from '../song/types';
-import { bassMidi, bassPc, voicing } from '../theory/chords';
+import { bassMidi, bassPc, thickVoicing, voicing } from '../theory/chords';
 import { getPattern } from './styles';
 
 /** Everything the accompaniment can ask the sound engine to do. Times are in seconds. */
@@ -78,7 +78,7 @@ export class Accompanist {
       this.sounding = sig;
       if (this.padHeld) v.padOff(time);
       this.padHeld = pat.pad && notes.length > 0;
-      if (this.padHeld) v.padOn(notes, time, pat.padVel ?? 0.5);
+      if (this.padHeld) v.padOn(thickVoicing(ch.root, ch.quality, ch.inversion), time, pat.padVel ?? 0.5);
       if (pat.crash && ch.intensity !== this.lastIntensity) v.crash(time);
       this.lastIntensity = ch.intensity;
     }

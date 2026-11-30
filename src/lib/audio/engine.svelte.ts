@@ -1,6 +1,6 @@
 import * as Tone from 'tone';
 import { app } from '../song/state.svelte';
-import { voicing } from '../theory/chords';
+import { thickVoicing } from '../theory/chords';
 import { Accompanist } from './accompaniment';
 import { createInstruments, type Instruments } from './instruments';
 import { STEPS, STYLE_DEFS } from './styles';
@@ -85,5 +85,5 @@ export function toggle(): void {
 }
 
 export async function audition(root: number, quality: string, inversion: number): Promise<void> {
-  (await ensureAudio()).audition(voicing(root, quality, inversion));
+  (await ensureAudio()).audition(thickVoicing(root, quality, inversion));
 }

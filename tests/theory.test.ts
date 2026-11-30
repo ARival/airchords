@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bassPc, chordContains, chordPitchClasses, chordName, QUALITIES, voicing } from '../src/lib/theory/chords';
+import { bassPc, chordContains, chordPitchClasses, chordName, QUALITIES, thickVoicing, voicing } from '../src/lib/theory/chords';
 import { borrowedChords, diatonicChords, MODE_IDS, MODES, secondaryDominants, susChords } from '../src/lib/theory/keys';
 
 const names = (cs: { root: number; quality: string }[]) => cs.map((c) => chordName(c.root, c.quality));
@@ -20,6 +20,21 @@ describe('chords', () => {
           expect(v).toHaveLength(q.intervals.length);
           expect(v[0]).toBeGreaterThanOrEqual(36);
           expect(v[v.length - 1]).toBeLessThanOrEqual(84);
+        }
+  });
+
+  it('builds the wide two-handed voicing: root-fifth-root, then the rest with the root on top', () => {
+    expect(thickVoicing(0, 'maj')).toEqual([36, 43, 48, 52, 55, 60]);
+    expect(thickVoicing(9, 'min7')).toEqual([45, 52, 57, 60, 64, 67, 69]);
+    // Inverted: the left hand doubles the bass note and skips the fifth, which may not be in the chord.
+    expect(thickVoicing(5, 'maj', 1)).toEqual([45, 57, 60, 65, 69]);
+    for (const q of QUALITIES)
+      for (let root = 0; root < 12; root++)
+        for (let inv = 0; inv < q.intervals.length; inv++) {
+          const v = thickVoicing(root, q.id, inv);
+          expect(v).toEqual([...v].sort((a, b) => a - b));
+          expect(new Set(v.map((n) => n % 12))).toEqual(new Set(chordPitchClasses(root, q.id)));
+          expect(v.at(-1)! - v[0]).toBe(24);
         }
   });
 

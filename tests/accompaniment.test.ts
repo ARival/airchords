@@ -76,7 +76,7 @@ describe('accompanist', () => {
   it('plays only the chord at intensity 0', () => {
     const r = run(song([chord(0, 0)]));
     expect(new Set(r.calls.map((c) => c.voice))).toEqual(new Set(['padOn', 'padCutoff']));
-    expect(r.calls.find((c) => c.voice === 'padOn')!.args[0]).toEqual([57, 60, 64]);
+    expect(r.calls.find((c) => c.voice === 'padOn')!.args[0]).toEqual([45, 52, 57, 60, 64, 69]);
   });
 
   it('is silent before the first chord', () => {
