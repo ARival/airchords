@@ -11,7 +11,7 @@ export const dnb: StyleDef = {
       2: { pad: true, cutoff: 1500, hat: '..o.', pluck: '1.....3.....2...' },
       3: {
         pad: true, cutoff: 1800, kick: 'x.........x.....', snare: '....o.......o...', hat: 'x.x.',
-        sub: 'r...............', subLen: 8, duck: 0.3,
+        duck: 0.3,
       },
       4: { pad: true, cutoff: 1100, kick: 'x...x...', hat: 'xoxo', bass: 'r.......', bassLen: 6, roll: true, duck: 0.3 },
       5: {
@@ -39,7 +39,7 @@ export const dnb: StyleDef = {
       2: { pad: true, cutoff: 1500, hat: '..o.o.', pluck: '1.....3...2.' },
       3: {
         pad: true, cutoff: 1800, kick: 'x...........', snare: '......o.....', hat: 'x.x.x.',
-        sub: 'r...........', subLen: 6, duck: 0.3,
+        duck: 0.3,
       },
       4: { pad: true, cutoff: 1100, kick: 'x.....', hat: 'xoxoxo', bass: 'r.....', bassLen: 5, roll: true, duck: 0.3 },
       5: {
