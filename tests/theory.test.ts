@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { bassPc, chordContains, chordName, QUALITIES, voicing } from '../src/lib/theory/chords';
-import { borrowedChords, diatonicChords, MODE_IDS, secondaryDominants } from '../src/lib/theory/keys';
+import { bassPc, chordContains, chordPitchClasses, chordName, QUALITIES, voicing } from '../src/lib/theory/chords';
+import { borrowedChords, diatonicChords, MODE_IDS, MODES, secondaryDominants, susChords } from '../src/lib/theory/keys';
 
 const names = (cs: { root: number; quality: string }[]) => cs.map((c) => chordName(c.root, c.quality));
 
@@ -68,5 +68,22 @@ describe('keys', () => {
     expect(sec.map((c) => `${c.roman}=${chordName(c.root, c.quality)}`)).toEqual([
       'V7/ii=A7', 'V7/iii=B7', 'V7/IV=C7', 'V7/V=D7', 'V7/vi=E7',
     ]);
+  });
+
+  it('lists the sus chords that stay in the key', () => {
+    expect(names(susChords({ tonic: 0, mode: 'major' }))).toEqual([
+      'Csus2', 'Dsus2', 'Fsus2', 'Gsus2', 'Asus2', 'Csus4', 'Dsus4', 'Esus4', 'Gsus4', 'Asus4',
+    ]);
+    expect(susChords({ tonic: 0, mode: 'major' }).map((c) => c.roman).slice(0, 2)).toEqual(['Isus2', 'IIsus2']);
+    expect(names(susChords({ tonic: 9, mode: 'minor' }))).toEqual(expect.arrayContaining(['Asus2', 'Asus4', 'Esus4', 'Dsus2']));
+    for (const mode of MODE_IDS)
+      for (let tonic = 0; tonic < 12; tonic++) {
+        const key = { tonic, mode };
+        const scale = new Set(MODES[mode].scale.map((i) => (tonic + i) % 12));
+        const sus = susChords(key);
+        expect(sus.length).toBeGreaterThan(0);
+        expect(new Set(names(sus)).size).toBe(sus.length);
+        for (const c of sus) expect(chordPitchClasses(c.root, c.quality).every((pc) => scale.has(pc))).toBe(true);
+      }
   });
 });

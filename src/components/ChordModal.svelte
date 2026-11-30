@@ -8,7 +8,7 @@
     chordContains, chordName, chordPitchClasses, clampInversion, INVERSION_LABELS, inversionCount, QUALITIES, quality,
   } from '../lib/theory/chords';
   import {
-    borrowedChords, diatonicChords, MODE_IDS, MODES, prefersFlats, roman, secondaryDominants, type KeyChord, type KeySig,
+    borrowedChords, diatonicChords, MODE_IDS, MODES, prefersFlats, roman, secondaryDominants, susChords, type KeyChord, type KeySig,
   } from '../lib/theory/keys';
   import { IS_BLACK, pcName } from '../lib/theory/notes';
   import Sheet from './Sheet.svelte';
@@ -39,6 +39,7 @@
   const groups = $derived(
     [
       { title: 'In key', chords: diatonicChords(key, sevenths) },
+      { title: 'Suspended', chords: susChords(key) },
       { title: 'Borrowed from parallel modes', chords: borrowedChords(key, sevenths) },
       { title: 'Secondary dominants', chords: secondaryDominants(key) },
     ].map((g) => ({ ...g, chords: g.chords.filter(matches) })),

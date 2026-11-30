@@ -1,5 +1,5 @@
 import { mod12 } from './notes';
-import { qualityByIntervals } from './chords';
+import { chordPitchClasses, qualityByIntervals } from './chords';
 
 export const MODES = {
   major: { name: 'Major', scale: [0, 2, 4, 5, 7, 9, 11] },
@@ -92,6 +92,21 @@ export function secondaryDominants(key: KeySig): KeyChord[] {
     const c = { root: mod12(target.root + 7), quality: '7' };
     if (diatonic.has(id(c))) continue;
     out.push({ ...c, roman: `V7/${target.roman}`, source: 'Secondary dominant' });
+  }
+  return out;
+}
+
+/** Sus2 and sus4 chords on each scale degree whose notes all stay inside the key. */
+export function susChords(key: KeySig): KeyChord[] {
+  const scale = new Set(MODES[key.mode].scale.map((i) => mod12(key.tonic + i)));
+  const out: KeyChord[] = [];
+  for (const quality of ['sus2', 'sus4']) {
+    for (const step of MODES[key.mode].scale) {
+      const root = mod12(key.tonic + step);
+      if (chordPitchClasses(root, quality).every((pc) => scale.has(pc))) {
+        out.push({ root, quality, roman: roman(key, root, quality) });
+      }
+    }
   }
   return out;
 }
