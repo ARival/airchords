@@ -118,7 +118,7 @@
   </button>
 {/snippet}
 
-<div class="panel" role="dialog" aria-label={title} transition:fly|global={{ y: 520, duration: 240, opacity: 1 }}>
+<div class="panel" role="dialog" aria-label={title} transition:fly|global={{ y: 520, duration: editor.swapped ? 0 : 240, opacity: 1 }}>
   <header>
     <div class="where">
       <h2>{title}</h2>

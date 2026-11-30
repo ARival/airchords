@@ -39,14 +39,17 @@ export const editor = $state({
   preview: null as ChordEvent | null,
   /** False until a chord (or a rest) has been chosen for the preview. */
   picked: false,
+  /** True when the panel was reopened on another chord while already open, so it swaps in place instead of sliding. */
+  swapped: false,
 });
 
 export function openEditor(pos: number, original: number | null): void {
-  Object.assign(editor, { open: true, session: editor.session + 1, pos, original, preview: null, picked: false });
+  Object.assign(editor, { open: true, swapped: editor.open, session: editor.session + 1, pos, original, preview: null, picked: false });
 }
 
 export function closeEditor(): void {
   editor.open = false;
+  editor.swapped = false;
   editor.preview = null;
 }
 

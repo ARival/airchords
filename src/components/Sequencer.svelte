@@ -78,7 +78,10 @@
 
   function tap(pos: number) {
     if (editor.open) {
-      editor.pos = pos;
+      // Landing exactly on another chord switches to editing that chord; anywhere else moves the proposal.
+      const other = app.song.chords.some((c) => c.start === pos && c.start !== editor.original);
+      if (other) openEditor(pos, pos);
+      else editor.pos = pos;
       return;
     }
     const existing = app.song.chords.find((c) => c.start >= pos && c.start < pos + snapE);

@@ -136,6 +136,20 @@ try {
   const names = await page.locator('.block .name').allTextContents();
   check(names.join(' ') === 'Am F/A C G Em Am F E7', `sequence is ${names.join(' ')}`);
 
+  await slot('Bar 8, beat 1').tap();
+  await pickChip('Dm');
+  await slot('Bar 7, beat 1').tap();
+  check(
+    (await panel.locator('.big').textContent()) === 'F' && (await panel.locator('h2').textContent()) === 'Edit chord',
+    'tapping exactly on another chord while the panel is open edits that chord',
+  );
+  check((await panel.locator('#intensity').inputValue()) === '5', 'with its own settings loaded');
+  await slot('Bar 7, beat 2').tap();
+  check((await panel.locator('.pos').textContent()) === 'Bar 7, beat 2' && (await panel.locator('.big').textContent()) === 'F', 'tapping an empty spot still moves the chord being edited');
+  await panel.getByRole('button', { name: 'Cancel' }).tap();
+  await panel.waitFor({ state: 'detached' });
+  check((await page.locator('.block .name').allTextContents()).join(' ') === 'Am F/A C G Em Am F E7', 'cancelling leaves the song as it was');
+
   await slot('Bar 2, beat 3.5').tap();
   check((await panel.locator('.big').textContent()) === 'C', 'tapping a chord opens it for editing');
   await panel.getByRole('button', { name: 'Delete' }).tap();
