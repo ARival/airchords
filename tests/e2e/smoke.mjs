@@ -144,11 +144,37 @@ try {
     'tapping exactly on another chord while the panel is open edits that chord',
   );
   check((await panel.locator('#intensity').inputValue()) === '5', 'with its own settings loaded');
-  await slot('Bar 7, beat 2').tap();
-  check((await panel.locator('.pos').textContent()) === 'Bar 7, beat 2' && (await panel.locator('.big').textContent()) === 'F', 'tapping an empty spot still moves the chord being edited');
+  await slot('Bar 7, beat 3').tap();
+  check(
+    (await panel.locator('h2').textContent()) === 'Add chord' && (await panel.locator('.pos').textContent()) === 'Bar 7, beat 3',
+    'tapping an empty spot while editing a chord starts a new chord there',
+  );
+  check((await blockOf('F').getAttribute('style')).replaceAll(' ', '').includes('left:50%'), 'and leaves the edited chord where it was');
   await panel.getByRole('button', { name: 'Cancel' }).tap();
   await panel.waitFor({ state: 'detached' });
   check((await page.locator('.block .name').allTextContents()).join(' ') === 'Am F/A C G Em Am F E7', 'cancelling leaves the song as it was');
+
+  console.log('move mode');
+  await slot('Bar 7, beat 1').tap();
+  const full = (await panel.boundingBox()).height;
+  await panel.getByRole('button', { name: 'Move chord' }).tap();
+  await page.waitForTimeout(400);
+  const bar = (await panel.boundingBox()).height;
+  check(bar < 90 && bar < full / 3, `move mode shrinks the panel to a bar (${Math.round(full)}px to ${Math.round(bar)}px)`);
+  check((await panel.getByRole('button').allTextContents()).join(' ') === 'Cancel Confirm', 'which only offers Cancel and Confirm');
+  await slot('Bar 5, beat 1').tap();
+  check((await panel.locator('.pos').textContent()).startsWith('Bar 7, beat 1'), 'a chord cannot be moved onto another chord');
+  await slot('Bar 6, beat 3').tap();
+  check((await panel.locator('.pos').textContent()).startsWith('Bar 6, beat 3'), 'tapping the grid in move mode places the chord');
+  await panel.getByRole('button', { name: 'Cancel' }).tap();
+  check((await panel.locator('.pos').textContent()) === 'Bar 7, beat 1' && (await panel.locator('h2').textContent()) === 'Edit chord', 'Cancel returns to the panel with the chord back in place');
+  await panel.getByRole('button', { name: 'Move chord' }).tap();
+  await slot('Bar 6, beat 3').tap();
+  await panel.getByRole('button', { name: 'Confirm' }).tap();
+  await panel.waitFor({ state: 'detached' });
+  check((await blockOf('F').getAttribute('style')).replaceAll(' ', '').includes('left:37.5%'), 'Confirm places the chord');
+  await holdAndDrag('Bar 6, beat 3', 'Bar 7, beat 1');
+  check((await blockOf('F').getAttribute('style')).replaceAll(' ', '').includes('left:50%'), 'and it can be dragged back');
 
   await slot('Bar 2, beat 3.5').tap();
   check((await panel.locator('.big').textContent()) === 'C', 'tapping a chord opens it for editing');

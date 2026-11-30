@@ -39,16 +39,31 @@ export const editor = $state({
   preview: null as ChordEvent | null,
   /** False until a chord (or a rest) has been chosen for the preview. */
   picked: false,
+  /** Move mode: the panel shrinks to a bar and taps on the grid place the chord being edited. */
+  moving: false,
+  /** Where the proposal sat when move mode began, to go back to on cancel. */
+  moveFrom: 0,
   /** True when the panel was reopened on another chord while already open, so it swaps in place instead of sliding. */
   swapped: false,
 });
 
 export function openEditor(pos: number, original: number | null): void {
-  Object.assign(editor, { open: true, swapped: editor.open, session: editor.session + 1, pos, original, preview: null, picked: false });
+  Object.assign(editor, { open: true, moving: false, swapped: editor.open, session: editor.session + 1, pos, original, preview: null, picked: false });
+}
+
+export function startMove(): void {
+  editor.moveFrom = editor.pos;
+  editor.moving = true;
+}
+
+export function cancelMove(): void {
+  editor.pos = editor.moveFrom;
+  editor.moving = false;
 }
 
 export function closeEditor(): void {
   editor.open = false;
+  editor.moving = false;
   editor.swapped = false;
   editor.preview = null;
 }

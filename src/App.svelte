@@ -96,7 +96,7 @@
   <p class="warn" role="alert">This browser is not saving songs (storage is full or blocked). Download the song to keep it.</p>
 {/if}
 
-<main class:editing={editor.open}>
+<main class:editing={editor.open && !editor.moving} class:placing={editor.moving}>
   <Sequencer />
   {#if !app.song.chords.length}
     <p class="hint">Tap anywhere on the grid to add a chord. Hold a chord to drag it.</p>
@@ -191,6 +191,9 @@
   main.editing {
     /* Room to scroll any row up to the top, clear of the chord panel. */
     padding-bottom: 100dvh;
+  }
+  main.placing {
+    padding-bottom: 80px;
   }
   .rows {
     display: flex;

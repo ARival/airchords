@@ -73,19 +73,26 @@
   });
   // While the panel is open, the row being edited sits at the top, clear of the panel.
   $effect(() => {
-    if (editRow >= 0 && !moving) rowEls[editRow]?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    if (editRow >= 0 && !moving && !editor.moving) rowEls[editRow]?.scrollIntoView({ block: 'start', behavior: 'smooth' });
   });
 
   function tap(pos: number) {
-    if (editor.open) {
-      // Landing exactly on another chord switches to editing that chord; anywhere else moves the proposal.
-      const other = app.song.chords.some((c) => c.start === pos && c.start !== editor.original);
-      if (other) openEditor(pos, pos);
-      else editor.pos = pos;
+    if (editor.moving) {
+      // Move mode: a tap places the chord, but never on top of another one.
+      if (!app.song.chords.some((c) => c.start === pos && c.start !== editor.original)) editor.pos = pos;
       return;
     }
     const existing = app.song.chords.find((c) => c.start >= pos && c.start < pos + snapE);
-    openEditor(existing ? existing.start : pos, existing ? existing.start : null);
+    if (existing) {
+      // Tapping a chord selects it, unless it is the one already in the panel.
+      if (!editor.open || existing.start !== editor.original) openEditor(existing.start, existing.start);
+    } else if (editor.open && editor.original === null) {
+      // A chord that is still being added follows the tap.
+      editor.pos = pos;
+    } else {
+      // An existing chord stays where it is; an empty spot starts a new chord there.
+      openEditor(pos, null);
+    }
   }
 
   // Hold a chord to pick it up, drag it along the snap grid, release to place it.
@@ -151,9 +158,10 @@
       pos = Math.max(0, Math.min(last, Math.round((moving.from + delta) / snapE) * snapE));
     }
     if (pos === moving.pos) return;
+    // A chord cannot be dropped on top of another one; only a draft in the open panel may replace one.
+    const taken = app.song.chords.some((c) => c.start === pos && c.start !== (editor.open ? editor.original : moving!.from));
+    if (taken && (editor.moving || !editor.open)) return;
     if (editor.open) editor.pos = pos;
-    // A chord cannot be dropped on top of another one.
-    else if (pos !== moving.from && app.song.chords.some((c) => c.start === pos)) return;
     moving.pos = pos;
   }
 

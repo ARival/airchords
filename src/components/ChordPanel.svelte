@@ -2,7 +2,7 @@
   import { untrack } from 'svelte';
   import { fly } from 'svelte/transition';
   import { audition } from '../lib/audio/engine.svelte';
-  import { app, closeEditor, editor, removeChord, upsertChord } from '../lib/song/state.svelte';
+  import { app, cancelMove, closeEditor, editor, removeChord, startMove, upsertChord } from '../lib/song/state.svelte';
   import { chordIndexAt, intensityAt, keyAt, positionLabel, totalEighths } from '../lib/song/time';
   import { INTENSITIES, type ChordEvent } from '../lib/song/types';
   import {
@@ -109,7 +109,7 @@
   const title = existing ? 'Edit chord' : 'Add chord';
 </script>
 
-<svelte:window onkeydown={(e) => e.key === 'Escape' && closeEditor()} />
+<svelte:window onkeydown={(e) => e.key === 'Escape' && (editor.moving ? cancelMove() : closeEditor())} />
 
 {#snippet chip(c: KeyChord | { root: number; quality: string; roman?: string; source?: string })}
   <button class="chip" class:on={isSel(c) && !rest} onclick={() => pick(c)} title={c.source}>
@@ -118,7 +118,17 @@
   </button>
 {/snippet}
 
-<div class="panel" role="dialog" aria-label={title} transition:fly|global={{ y: 520, duration: editor.swapped ? 0 : 240, opacity: 1 }}>
+<div class="panel" class:moving={editor.moving} role="dialog" aria-label={editor.moving ? 'Move chord' : title} transition:fly|global={{ y: 520, duration: editor.swapped ? 0 : 240, opacity: 1 }}>
+  {#if editor.moving}
+    <div class="movebar">
+      <div class="where">
+        <h2>Move {draft.rest ? 'rest' : chordName(draft.root, draft.quality, draft.inversion, flat)}</h2>
+        <span class="label pos">{positionLabel(app.song.meter, editor.pos)} · tap the grid to place it</span>
+      </div>
+      <button onclick={cancelMove}>Cancel</button>
+      <button class="primary" onclick={save}>Confirm</button>
+    </div>
+  {:else}
   <header>
     <div class="where">
       <h2>{title}</h2>
@@ -126,6 +136,13 @@
     </div>
     <button class="small" disabled={editor.pos <= 0} onclick={() => editor.pos--} aria-label="Move an eighth earlier">◀</button>
     <button class="small" disabled={editor.pos >= totalEighths(app.song) - 1} onclick={() => editor.pos++} aria-label="Move an eighth later">▶</button>
+    {#if existing}
+      <button class="small" onclick={startMove} aria-label="Move chord" title="Move chord">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3" />
+        </svg>
+      </button>
+    {/if}
     <button class="close" onclick={closeEditor} aria-label="Close">✕</button>
   </header>
   <div class="body">
@@ -233,6 +250,7 @@
     <button onclick={closeEditor}>Cancel</button>
     <button class="primary" disabled={!sel && !rest} onclick={save}>Save</button>
   </footer>
+  {/if}
 </div>
 
 <style>
@@ -252,6 +270,19 @@
     border-radius: 16px 16px 0 0;
     box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.5);
     z-index: 15;
+    transition: height 0.24s ease;
+  }
+  .panel.moving {
+    height: calc(64px + env(safe-area-inset-bottom));
+  }
+  .movebar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+  }
+  .small svg {
+    display: block;
   }
   header {
     display: flex;
