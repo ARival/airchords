@@ -3,7 +3,9 @@ import { app } from '../song/state.svelte';
 import { thickVoicing } from '../theory/chords';
 import { Accompanist } from './accompaniment';
 import { createInstruments, type Instruments } from './instruments';
-import { STEPS, STYLE_DEFS } from './styles';
+import type { InstrumentId } from './patch';
+import { sound } from './patches.svelte';
+import { STEPS } from './styles';
 
 export const playback = $state({
   playing: false,
@@ -22,10 +24,37 @@ let style = '';
 async function ensureAudio(): Promise<Instruments> {
   await Tone.start();
   if (!inst) {
-    inst = createInstruments();
+    style = app.song.style;
+    inst = createInstruments(sound.patches[app.song.style]);
     accompanist = new Accompanist(inst);
   }
+  syncStyle();
   return inst;
+}
+
+/** Loads the current style's sound into the synths when the style has changed. */
+function syncStyle(): void {
+  if (!inst || style === app.song.style) return;
+  style = app.song.style;
+  inst.applyPatch(sound.patches[app.song.style]);
+}
+
+/**
+ * Pushes an edited sound to the running synths. With an instrument (and
+ * parameter) only that part is updated, which keeps slider drags smooth.
+ */
+export function soundChanged(instrument?: InstrumentId, param?: string): void {
+  if (!inst) return;
+  const patch = sound.patches[app.song.style];
+  style = app.song.style;
+  if (instrument) inst.applyParam(patch, instrument, param);
+  else inst.applyPatch(patch);
+}
+
+/** Plays an example of one instrument. During playback the song itself is the test. */
+export async function testInstrument(instrument: InstrumentId): Promise<void> {
+  const instruments = await ensureAudio();
+  if (!playback.playing) instruments.test(instrument);
 }
 
 function tick(time: number): void {
@@ -33,11 +62,8 @@ function tick(time: number): void {
   const transport = Tone.getTransport();
   // The transport counts quarter notes; in 6/8 the song tempo counts dotted quarters.
   const bpm = song.tempo * (song.meter === '6/8' ? 1.5 : 1);
-  if (transport.bpm.value !== bpm) transport.bpm.value = bpm;
-  if (style !== song.style) {
-    style = song.style;
-    inst!.applyStyle(STYLE_DEFS[song.style]);
-  }
+  if (transport.bpm.value !== bpm) transport.bpm.setValueAtTime(bpm, time);
+  syncStyle();
 
   const spm = STEPS[song.meter];
   const total = song.measures * spm;
@@ -50,7 +76,13 @@ function tick(time: number): void {
     accompanist!.reset(time);
   }
   const step = next++;
-  accompanist!.step(song, step, time, 30 / bpm / 2);
+  try {
+    accompanist!.step(song, step, time, 30 / bpm / 2);
+  } catch (err) {
+    // A synth refuses a note scheduled before one it already has (e.g. right after a
+    // test sound from the editor). Dropping that one step is better than stalling playback.
+    console.warn('Skipped a step:', err);
+  }
   playback.stepsPlayed++;
   Tone.getDraw().schedule(() => {
     if (playback.playing) playback.step = step;

@@ -32,7 +32,9 @@ try {
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
-  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  // Errors, plus the app's own warning for a step it had to drop. (Tone.js also warns when a
+  // chord synth builds a new voice mid-playback; that one is harmless and expected.)
+  page.on('console', (m) => (m.type() === 'error' || m.text().startsWith('Skipped a step')) && errors.push(m.text()));
   page.on('dialog', (d) => d.accept());
   await page.goto(`http://localhost:${PORT}/`);
   const shot = async (name) => shots && (await page.screenshot({ path: join(shots, `${name}.png`) }));
@@ -224,7 +226,7 @@ try {
       await page.locator('#meter').selectOption(meter);
       // Long enough at 240 bpm to loop through every section of the song.
       await page.waitForTimeout(meter === '4/4' ? 8500 : 6500);
-      check(errors.length === 0, `${style} ${meter} plays every section without errors`);
+      check(errors.length === 0, `${style} ${meter} plays every section without errors${errors.length ? ": " + errors.slice(0, 3).join(" | ") : ""}`);
     }
   }
   await page.locator('#meter').selectOption('4/4');
@@ -232,6 +234,75 @@ try {
   check((await page.locator('.playhead').count()) === 0, 'stop clears the playhead');
   const kept = await page.locator('.block .name').allTextContents();
   check(kept.length === 7, `all chords survive meter round trips (${kept.join(' ')})`);
+
+  console.log('sound editor');
+  await page.getByRole('button', { name: 'Sound editor' }).tap();
+  const editor = page.getByRole('dialog', { name: 'Sound editor' });
+  const slide = (id, pos) =>
+    editor.locator(`#p-${id}`).evaluate((el, v) => {
+      el.value = String(v);
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    }, pos);
+  const readout = (label) => editor.locator('.param', { hasText: label }).first().locator('.value').textContent();
+  check((await editor.locator('.card').count()) === 5, 'chord synth shows its five sections');
+  check((await editor.locator('svg').count()) === 2, 'both envelopes are drawn');
+  await shot('4-sound-editor');
+  for (const tab of await editor.getByRole('tab').allTextContents()) {
+    await editor.getByRole('tab', { name: tab, exact: true }).tap();
+    await editor.locator('footer .test').tap();
+    await page.waitForTimeout(950);
+  }
+  check(errors.length === 0, 'every instrument plays its test sound without errors');
+
+  await editor.getByRole('tab', { name: 'Bass', exact: true }).tap();
+  check((await readout('Cutoff')) === '90.0 Hz', 'bass cutoff starts at its default');
+  await slide('cutoff', 700);
+  const edited = await readout('Cutoff');
+  check(/kHz ↺$/.test(edited), `dragging the slider changes the value (${edited.trim()})`);
+  await editor.getByRole('button', { name: 'square', exact: true }).tap();
+  await editor.getByRole('button', { name: 'Save as…' }).tap();
+  await editor.getByLabel('Preset name').fill('Fat bass');
+  await editor.getByRole('button', { name: 'Save', exact: true }).tap();
+  await editor.getByRole('button', { name: 'Reset bass' }).tap();
+  check((await readout('Cutoff')) === '90.0 Hz', 'reset restores the default');
+  await editor.locator('#ed-preset').selectOption({ label: 'Fat bass' });
+  check((await readout('Cutoff')) === edited, 'loading the preset brings the edit back');
+  await editor.locator('#ed-style').selectOption('trance');
+  check((await readout('Cutoff')) === '90.0 Hz', 'each style keeps its own sound');
+  await editor.locator('#ed-preset').selectOption({ label: 'Fat bass' });
+  check((await readout('Cutoff')) === edited, 'a preset can be loaded into another style');
+  await editor.getByRole('button', { name: 'Play', exact: true }).tap();
+  for (const pos of [100, 900, 300]) {
+    await slide('cutoff', pos);
+    await slide('attack', pos);
+    await page.waitForTimeout(700);
+  }
+  for (const tab of ['Chords', 'Kick', 'Hats', 'Mix / FX']) {
+    await editor.getByRole('tab', { name: tab, exact: true }).tap();
+    for (const input of await editor.locator('input[type=range]').all()) {
+      await input.evaluate((el) => {
+        el.value = '650';
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+    }
+    await page.waitForTimeout(900);
+  }
+  check(errors.length === 0, 'sounds can be edited while the song plays');
+  await editor.getByRole('button', { name: 'Stop', exact: true }).tap();
+  await shot('5-sound-editor-edited');
+  await page.waitForTimeout(500);
+  await page.reload();
+  await page.getByRole('button', { name: 'Sound editor' }).tap();
+  await editor.getByRole('tab', { name: 'Bass', exact: true }).tap();
+  check((await readout('Cutoff')).includes('↺'), 'edited sounds survive a reload');
+  check((await editor.locator('#ed-preset option').allTextContents()).includes('Fat bass'), 'presets survive a reload');
+  await editor.locator('#ed-preset').selectOption({ label: 'Fat bass' });
+  await editor.getByRole('button', { name: 'Delete preset' }).tap();
+  check(!(await editor.locator('#ed-preset option').allTextContents()).includes('Fat bass'), 'preset deleted');
+  await editor.getByRole('button', { name: 'Reset all' }).tap();
+  check((await readout('Cutoff')) === '90.0 Hz', 'reset all restores the style');
+  await editor.locator('#ed-style').selectOption('dnb');
+  await editor.getByRole('button', { name: 'Back to song' }).tap();
 
   console.log('persistence');
   await page.waitForTimeout(600);

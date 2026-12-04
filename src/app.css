@@ -114,3 +114,14 @@ label,
 .i4 { --ic: var(--i4); }
 .i5 { --ic: var(--i5); }
 .i6 { --ic: var(--i6); }
+
+input[type='range'] {
+  width: 100%;
+  min-height: 36px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  accent-color: var(--accent);
+  touch-action: pan-y;
+}

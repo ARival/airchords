@@ -3,7 +3,6 @@ import type { StyleDef } from './types';
 export const house: StyleDef = {
   name: 'House',
   tempo: 124,
-  bassWave: 'sawtooth',
   patterns: {
     '4/4': {
       1: { pad: true, padVel: 0.35, cutoff: 700, sub: 'r...............', subLen: 8 },

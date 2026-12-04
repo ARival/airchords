@@ -1,7 +1,8 @@
 import { blankSong, MAX_MEASURES, newId, parseSong } from './io';
 import { lastSongId, listSongs, loadSong, removeSong, saveSong, type LibraryEntry } from './storage';
 import { convertMeter, EPM, placeChord, totalEighths, type Snap } from './time';
-import type { ChordEvent, Meter, Song } from './types';
+import type { ChordEvent, Meter, Song, StyleId } from './types';
+import { STYLE_DEFS } from '../audio/styles';
 import { mod12 } from '../theory/notes';
 
 function initialSong(): Song {
@@ -110,6 +111,13 @@ export function setMeter(meter: Meter): void {
   closeEditor();
   app.song.chords = convertMeter($state.snapshot(app.song.chords) as ChordEvent[], app.song.meter, meter);
   app.song.meter = meter;
+  touch();
+}
+
+export function setStyle(style: StyleId): void {
+  app.song.style = style;
+  // A fresh song takes the style's usual tempo; an existing one keeps its own.
+  if (!app.song.chords.length) app.song.tempo = STYLE_DEFS[style].tempo;
   touch();
 }
 

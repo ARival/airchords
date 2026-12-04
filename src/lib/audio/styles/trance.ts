@@ -3,7 +3,6 @@ import type { StyleDef } from './types';
 export const trance: StyleDef = {
   name: 'Trance',
   tempo: 138,
-  bassWave: 'sawtooth',
   patterns: {
     '4/4': {
       1: { pad: true, padVel: 0.35, cutoff: 600, sub: 'r...............', subLen: 12 },

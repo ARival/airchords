@@ -42,6 +42,5 @@ export interface StyleDef {
   name: string;
   /** Suggested tempo, applied when the style is picked on an empty song. */
   tempo: number;
-  bassWave: 'sawtooth' | 'square' | 'fatsawtooth';
   patterns: { '4/4': LevelPatterns } & Partial<Record<Meter, Partial<LevelPatterns>>>;
 }

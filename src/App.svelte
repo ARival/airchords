@@ -2,29 +2,24 @@
   import ChordPanel from './components/ChordPanel.svelte';
   import Library from './components/Library.svelte';
   import Sequencer from './components/Sequencer.svelte';
+  import SynthEditor from './components/SynthEditor.svelte';
   import { playback, toggle } from './lib/audio/engine.svelte';
   import { STYLE_DEFS } from './lib/audio/styles';
   import { MAX_MEASURES } from './lib/song/io';
-  import { addMeasures, app, chordsInLastMeasures, closeEditor, editor, removeMeasures, setMeter, touch, transpose } from './lib/song/state.svelte';
+  import { addMeasures, app, chordsInLastMeasures, closeEditor, editor, removeMeasures, setMeter, setStyle, touch, transpose } from './lib/song/state.svelte';
   import { SNAPS, type Snap } from './lib/song/time';
   import { METERS, STYLES, type Meter, type StyleId } from './lib/song/types';
   import { MODE_IDS, MODES, prefersFlats } from './lib/theory/keys';
   import { pcName } from './lib/theory/notes';
 
   let libraryOpen = $state(false);
+  let editorOpen = $state(false);
 
   const SNAP_LABELS: Record<Snap, string> = { bar: 'Bar', beat: 'Beat', eighth: '1/8' };
 
   function setTempo(v: number) {
     if (!Number.isFinite(v)) return;
     app.song.tempo = Math.max(40, Math.min(240, Math.round(v)));
-    touch();
-  }
-
-  function setStyle(style: StyleId) {
-    app.song.style = style;
-    // A fresh song takes the style's usual tempo; an existing one keeps its own.
-    if (!app.song.chords.length) app.song.tempo = STYLE_DEFS[style].tempo;
     touch();
   }
 
@@ -38,6 +33,7 @@
 <header class="top">
   <button onclick={() => { closeEditor(); libraryOpen = true; }} aria-label="Songs">☰</button>
   <input class="title" aria-label="Song title" bind:value={app.song.title} oninput={touch} maxlength="80" />
+  <button onclick={() => { closeEditor(); editorOpen = true; }} aria-label="Sound editor">🎛</button>
   <button class:on={app.loop} aria-pressed={app.loop} onclick={() => (app.loop = !app.loop)} aria-label="Loop">⟳</button>
   <button class="primary play" onclick={toggle} aria-label={playback.playing ? 'Stop' : 'Play'}>{playback.playing ? '■' : '▶'}</button>
 </header>
@@ -110,6 +106,9 @@
 
 {#if editor.open}
   {#key editor.session}<ChordPanel />{/key}
+{/if}
+{#if editorOpen}
+  <SynthEditor onclose={() => (editorOpen = false)} />
 {/if}
 {#if libraryOpen}
   <Library onclose={() => (libraryOpen = false)} />

@@ -4,7 +4,6 @@ import type { StyleDef } from './types';
 export const dnb: StyleDef = {
   name: 'Drum & bass',
   tempo: 174,
-  bassWave: 'fatsawtooth',
   patterns: {
     '4/4': {
       1: { pad: true, padVel: 0.35, cutoff: 700 },

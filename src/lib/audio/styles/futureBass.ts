@@ -4,7 +4,6 @@ import type { StyleDef } from './types';
 export const futureBass: StyleDef = {
   name: 'Future bass',
   tempo: 150,
-  bassWave: 'square',
   patterns: {
     '4/4': {
       1: { pad: true, padVel: 0.35, cutoff: 800 },
